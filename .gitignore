@@ -1,0 +1,5 @@
+﻿.next/
+**/obj/
+**/bin/
+**/node_modules/
+package-lock.json
