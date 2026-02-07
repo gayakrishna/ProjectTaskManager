@@ -1,0 +1,459 @@
+﻿"use client";
+
+import { useState, useEffect } from "react";
+import {
+  Container,
+  Typography,
+  Box,
+  Button,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Chip,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Snackbar,
+  Alert,
+  CircularProgress,
+  Grid, // Make sure Grid is imported here
+} from "@mui/material";
+import { Edit, Delete, Add, Refresh } from "@mui/icons-material";
+import axios from "axios";
+
+interface Project {
+  id: string;
+  name: string;
+  description: string;
+  dueDate: string;
+  status: string;
+  createdDate: string;
+  client?: string;  // Optional if your API doesn't have it
+  startDate?: string; // Optional if your API doesn't have it
+}
+
+export default function ProjectsPage() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [openDialog, setOpenDialog] = useState(false);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: "",
+    severity: "success" as "success" | "error",
+  });
+  const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [formData, setFormData] = useState<Partial<Project>>({
+    name: "",
+    description: "",
+    dueDate: "",
+    status: "Pending",
+    client: "",
+    startDate: "",
+  });
+
+
+  // Prevent hydration errors
+  const [isClient, setIsClient] = useState(false);
+  
+  useEffect(() => {
+    setIsClient(true);
+  }, []);;
+
+  // Fetch projects
+  const fetchProjects = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get("http://localhost:5015/api/projects");
+      console.log("API Raw Response:", response.data);
+      
+      // Map API fields directly - no renaming needed
+      const projectsWithIds = response.data.map((project: any, index: number) => ({
+        id: project.id || `temp-id-${index}-${Date.now()}`,
+        name: project.name || "Unnamed Project",
+        description: project.description || "",
+        dueDate: project.dueDate || "",
+        status: project.status || "Pending",
+        createdDate: project.createdDate || new Date().toISOString(),
+        // Add any missing fields with defaults
+        client: project.client || "No Client",
+        startDate: project.startDate || project.createdDate || "",
+      }));
+      
+      console.log("Mapped Projects:", projectsWithIds);
+      setProjects(projectsWithIds);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      showSnackbar("Failed to fetch projects", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProjects();
+  }, []);
+
+  // Update form when editing
+  useEffect(() => {
+    if (editingProject) {
+      setFormData(editingProject);
+    } else {
+      setFormData({
+        projectName: "",
+        client: "",
+        startDate: "",
+        endDate: "",
+        status: "Active",
+      });
+    }
+  }, [editingProject, openDialog]);
+
+  // Handle delete
+  const handleDelete = async (projectId: string) => {
+    try {
+      console.log("Deleting project with ID:", projectId);
+      
+      if (projectId.startsWith("temp-id-")) {
+        setProjects(prev => prev.filter(p => p.projectId !== projectId));
+        showSnackbar("Project removed successfully!", "success");
+        setDeleteConfirm(null);
+        return;
+      }
+
+      const response = await axios.delete(
+        `http://localhost:5015/api/projects/${projectId}`
+      );
+
+      if (response.status === 200) {
+        setProjects(prev => prev.filter(p => p.projectId !== projectId));
+        showSnackbar("Project deleted successfully!", "success");
+      } else {
+        throw new Error(`Failed to delete project: ${response.status}`);
+      }
+    } catch (error: any) {
+      console.error("Delete error details:", error.response?.data || error.message);
+      showSnackbar(
+        error.response?.data?.message || "Failed to delete project",
+        "error"
+      );
+    } finally {
+      setDeleteConfirm(null);
+    }
+  };
+
+  // Handle create/update
+  const handleSave = async () => {
+    try {
+      // Format the data for API
+      const projectData = {
+        name: formData.name,
+        description: formData.description || "",
+        client: formData.client || "",
+        startDate: formData.startDate || "",
+        dueDate: formData.dueDate || "",
+        status: formData.status || "Pending",
+      };
+
+      console.log("Saving project data:", projectData);
+
+      if (editingProject) {
+        // Update existing project
+        await axios.put(
+          `http://localhost:5015/api/projects/${editingProject.id}`,
+          projectData
+        );
+        showSnackbar("Project updated successfully!", "success");
+      } else {
+        // Create new project
+        await axios.post("http://localhost:5015/api/projects", projectData);
+        showSnackbar("Project created successfully!", "success");
+      }
+      
+      fetchProjects();
+      setOpenDialog(false);
+      setEditingProject(null);
+    } catch (error: any) {
+      console.error("Save error details:", error.response?.data || error.message);
+      showSnackbar(
+        error.response?.data?.message || "Failed to save project. Check console for details.",
+        "error"
+      );
+    }
+  };
+
+  // Snackbar helper
+  const showSnackbar = (message: string, severity: "success" | "error") => {
+    setSnackbar({ open: true, message, severity });
+  };
+
+  // Handle form input changes
+  const handleInputChange = (field: keyof Project, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  if (loading) {
+    return (
+      <Container maxWidth="lg" suppressHydrationWarning>
+        <Box sx={{ display: "flex", justifyContent: "center", mt: 8 }}>
+          <CircularProgress />
+        </Box>
+      </Container>
+    );
+  );
+          <CircularProgress />
+        </Box>
+      
+    </NoSsr>);
+  }
+
+  return (
+    <NoSsr>
+      <Container maxWidth="lg" suppressHydrationWarning>
+        <Box sx={{ my: 4 }}>
+        {/* Header */}
+        <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
+          <Typography variant="h4" component="h1" fontWeight="bold">
+            Projects
+          </Typography>
+          <Box display="flex" gap={2}>
+            <Button
+              variant="outlined"
+              startIcon={<Refresh />}
+              onClick={fetchProjects}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => {
+                setEditingProject(null);
+                setOpenDialog(true);
+              }}
+            >
+              New Project
+            </Button>
+          </Box>
+        </Box>
+
+        {/* Stats */}
+        <Grid container spacing={3} mb={4}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Paper sx={{ p: 3, textAlign: "center" }}>
+              <Typography variant="h4" fontWeight="bold" color="primary">
+                {projects.length}
+              </Typography>
+              <Typography variant="body2" color="textSecondary">
+                Total Projects
+              </Typography>
+            </Paper>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Paper sx={{ p: 3, textAlign: "center" }}>
+              <Typography variant="h4" fontWeight="bold" color="success.main">
+                {projects.filter(p => p.status === "Active").length}
+              </Typography>
+              <Typography variant="body2" color="textSecondary">
+                Active Projects
+              </Typography>
+            </Paper>
+          </Grid>
+          <Grid item xs={12} sm={6} md={3}>
+            <Paper sx={{ p: 3, textAlign: "center" }}>
+              <Typography variant="h4" fontWeight="bold" color="warning.main">
+                {projects.filter(p => p.status === "Inactive").length}
+              </Typography>
+              <Typography variant="body2" color="textSecondary">
+                Inactive Projects
+              </Typography>
+            </Paper>
+          </Grid>
+        </Grid>
+
+        {/* Projects Table */}
+        <TableContainer component={Paper}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell>ID</TableCell>
+                <TableCell>Project Name</TableCell>
+                <TableCell>Description</TableCell>
+                <TableCell>Client</TableCell>
+                <TableCell>Start Date</TableCell>
+                <TableCell>Due Date</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell align="right">Actions</TableCell>
+              </TableRow>
+            </TableHead>
+                        <TableBody>
+              {projects.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} align="center">
+                    <Typography color="textSecondary" py={3}>No projects found</Typography>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                projects.map((project) => (
+                  <TableRow key={`project-${project.id}`} hover>
+                    <TableCell>{project.id}</TableCell>
+                    <TableCell>{project.name}</TableCell>
+                    <TableCell>{project.description || "-"}</TableCell>
+                    <TableCell>{project.client || "-"}</TableCell>
+                    <TableCell>{project.startDate || "-"}</TableCell>
+                    <TableCell>{project.dueDate || "-"}</TableCell>
+                    <TableCell>
+                      <Chip
+                        label={project.status}
+                        color={
+                          project.status === "Active" ? "success" :
+                          project.status === "Completed" ? "primary" :
+                          project.status === "Pending" ? "warning" : "default"
+                        }
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      <IconButton
+                        size="small"
+                        onClick={() => {
+                          setEditingProject(project);
+                          setOpenDialog(true);
+                        }}
+                      >
+                        <Edit fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        color="error"
+                        onClick={() => setDeleteConfirm(project.id)}
+                      >
+                        <Delete fontSize="small" />
+                      </IconButton>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+
+        {/* Add/Edit Project Dialog */}
+        <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth>
+          <DialogTitle>
+            {editingProject ? "Edit Project" : "Create New Project"}
+          </DialogTitle>
+          <DialogContent>
+            <Box sx={{ pt: 2, display: "flex", flexDirection: "column", gap: 2 }}>
+              <TextField
+                autoFocus
+                label="Project Name"
+                fullWidth
+                value={formData.name || ""}
+                onChange={(e) => handleInputChange("name", e.target.value)}
+                required
+              />
+              <TextField
+                label="Description"
+                fullWidth
+                multiline
+                rows={2}
+                value={formData.description || ""}
+                onChange={(e) => handleInputChange("description", e.target.value)}
+              />
+              <TextField
+                label="Client"
+                fullWidth
+                value={formData.client || ""}
+                onChange={(e) => handleInputChange("client", e.target.value)}
+              />
+              <TextField
+                label="Start Date"
+                type="date"
+                fullWidth
+                InputLabelProps={{ shrink: true }}
+                value={formData.startDate || ""}
+                onChange={(e) => handleInputChange("startDate", e.target.value)}
+              />
+              <TextField
+                label="Due Date"
+                type="date"
+                fullWidth
+                InputLabelProps={{ shrink: true }}
+                value={formData.dueDate || ""}
+                onChange={(e) => handleInputChange("dueDate", e.target.value)}
+              />
+              <TextField
+                select
+                label="Status"
+                fullWidth
+                value={formData.status || "Pending"}
+                onChange={(e) => handleInputChange("status", e.target.value)}
+                SelectProps={{
+                  native: true,
+                }}
+              >
+                <option value="Pending">Pending</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+                <option value="Completed">Completed</option>
+              </TextField>
+            </Box>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setOpenDialog(false)}>Cancel</Button>
+            <Button 
+              variant="contained" 
+              onClick={handleSave}
+              disabled={!formData.name}
+            >
+              {editingProject ? "Update" : "Create"}
+            </Button>
+          </DialogActions>
+        </Dialog>        {/* Delete Confirmation Dialog */}
+        <Dialog
+          open={!!deleteConfirm}
+          onClose={() => setDeleteConfirm(null)}
+        >
+          <DialogTitle>Confirm Delete</DialogTitle>
+          <DialogContent>
+            Are you sure you want to delete this project?
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setDeleteConfirm(null)}>Cancel</Button>
+            <Button
+              color="error"
+              onClick={() => deleteConfirm && handleDelete(deleteConfirm)}
+            >
+              Delete
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        {/* Snackbar */}
+        <Snackbar
+          open={snackbar.open}
+          autoHideDuration={6000}
+          onClose={() => setSnackbar({ ...snackbar, open: false })}
+        >
+          <Alert severity={snackbar.severity}>
+            {snackbar.message}
+          </Alert>
+        </Snackbar>
+      </Box>
+    
+    </NoSsr>);
+}
+
+
+
